@@ -85,12 +85,15 @@
 	uint8_t line_overflow = 0;
 	volatile uint16_t led_on_ms  = 2000;
 	volatile uint16_t led_off_ms = 4000;
+	#define FLASH_SAVE_ADDR   0x0803F800U
+	#define FLASH_MAGIC       0xA55AU
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+void flash_load_param(void);
+void flash_save_param(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -195,6 +198,11 @@ void handle_line(char *s)
     {
         printf("on=%u off=%u\r\n", led_on_ms, led_off_ms);
     }
+    else if (strcmp(s, "SAVE") == 0)
+    {
+        flash_save_param();
+        printf("OK saved\r\n");
+    }
     else
     {
         printf("ERR unknown\r\n");
@@ -246,17 +254,18 @@ int main(void)
   HAL_DAC_Start_DMA(&hdac, DAC_CHANNEL_1, (uint32_t*)sine_table, 128, DAC_ALIGN_12B_R);
   ring_init(&rb, rb_storage, sizeof(rb_storage));
   HAL_UART_Receive_IT(&huart1, &rx_byte, 1);/* 启动第一次接收 */
+  flash_load_param();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  if (cnt != last)          /* 有新的一帧数据了 */
-	  {
-		  last = cnt;
-		  send_frame(seq++);
-	  }
+//	  if (cnt != last)          /* 有新的一帧数据了 */
+//	  {
+//		  last = cnt;
+//		  send_frame(seq++);
+//	  }
 	  led_task();
 
 	  if (rx_overflow)
@@ -341,7 +350,48 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+void flash_load_param(void)
+{
+    /* 1. 从 FLASH_SAVE_ADDR 读出魔数（uint16_t）
+       2. 如果等于 FLASH_MAGIC，再读参数并赋给 led_on_ms
+       3. 否则什么都不做（保留默认 2000）           */
+	uint16_t magic = *(volatile uint16_t*)FLASH_SAVE_ADDR;
+	uint16_t saved = *(volatile uint16_t *)(FLASH_SAVE_ADDR + 2U);
+	if(magic==FLASH_MAGIC)
+	{
+		led_on_ms = saved;
+		led_off_ms = (uint16_t)(saved * 2U);
+	}
+}
 
+void flash_save_param(void)
+{
+    /* 1. HAL_FLASH_Unlock()
+       2. 填 FLASH_EraseInitTypeDef：TypeErase/Banks/PageAddress/NbPages
+       3. HAL_FLASHEx_Erase()
+       4. HAL_FLASH_Program 写魔数
+       5. HAL_FLASH_Program 写 led_on_ms
+       6. HAL_FLASH_Lock()                     */
+	HAL_FLASH_Unlock();
+
+	FLASH_EraseInitTypeDef erase = {0};   /* {0} 让没写的字段都是 0，不留野值 */
+	uint32_t page_error = 0;
+	HAL_StatusTypeDef st;
+
+	erase.TypeErase   = FLASH_TYPEERASE_PAGES;
+	erase.Banks       = FLASH_BANK_1;
+	erase.PageAddress = FLASH_SAVE_ADDR;   /* 0x0803F800 页起点 */
+	erase.NbPages     = 1;
+
+	st = HAL_FLASHEx_Erase(&erase, &page_error);
+	if (st != HAL_OK) { HAL_FLASH_Lock(); return; }  /* 擦除失败就别写了 */
+
+	HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, FLASH_SAVE_ADDR,FLASH_MAGIC);
+	HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, FLASH_SAVE_ADDR + 2U,led_on_ms);
+
+	HAL_FLASH_Lock();
+
+}
 /* USER CODE END 4 */
 
 /**
