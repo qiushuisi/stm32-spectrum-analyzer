@@ -16,5 +16,7 @@ bool     ring_put    (ringbuf_t *rb, uint8_t byte);
 bool     ring_get    (ringbuf_t *rb, uint8_t *byte);
 uint16_t ring_count  (ringbuf_t *rb);
 bool     ring_is_full(ringbuf_t *rb);
+bool ring_peek(ringbuf_t *rb, uint8_t *out, uint16_t n);
+bool ring_skip(ringbuf_t *rb, uint16_t n);
 
 #endif

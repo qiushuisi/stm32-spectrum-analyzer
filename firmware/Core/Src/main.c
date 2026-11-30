@@ -255,17 +255,18 @@ int main(void)
   ring_init(&rb, rb_storage, sizeof(rb_storage));
   HAL_UART_Receive_IT(&huart1, &rx_byte, 1);/* 启动第一次接收 */
   flash_load_param();
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-//	  if (cnt != last)          /* 有新的一帧数据了 */
-//	  {
-//		  last = cnt;
-//		  send_frame(seq++);
-//	  }
+	  if (cnt != last)          /* 有新的一帧数据了 */
+	  {
+		  last = cnt;
+		  send_frame(seq++);
+	  }
 	  led_task();
 
 	  if (rx_overflow)
@@ -390,6 +391,11 @@ void flash_save_param(void)
 	HAL_FLASH_Program(FLASH_TYPEPROGRAM_HALFWORD, FLASH_SAVE_ADDR + 2U,led_on_ms);
 
 	HAL_FLASH_Lock();
+
+}
+
+void frame_stats(void)
+{
 
 }
 /* USER CODE END 4 */
