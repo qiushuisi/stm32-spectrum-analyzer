@@ -31,6 +31,7 @@
 #include "ringbuf.h"
 #include <string.h>
 #include <stdlib.h>
+#include "frameparse.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -302,6 +303,20 @@ int main(void)
   HAL_UART_Receive_IT(&huart1, &rx_byte, 1);/* 启动第一次接收 */
   flash_load_param();
 
+  typedef struct {
+      uint8_t  flag;
+      uint32_t value;
+  } t1;
+  typedef struct {
+      uint8_t  flag;
+      uint32_t value;
+  } __attribute__((packed)) t2;
+  printf("sizeof(t1)=%u\r\n", (unsigned)sizeof(t1));
+  printf("offset flag=%u value=%u\r\n",
+         (unsigned)offsetof(t1, flag), (unsigned)offsetof(t1, value));
+  printf("sizeof(t1)=%u\r\n", (unsigned)sizeof(t2));
+  printf("offset flag=%u value=%u\r\n",
+         (unsigned)offsetof(t2, flag), (unsigned)offsetof(t2, value));
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -310,8 +325,14 @@ int main(void)
   {
 	  if (cnt != last)          /* 有新的一帧数据了 */
 	  {
+		  frame_t fp;
 		  last = cnt;
 		  send_frame(seq++);
+		  if (frame_parse(frame, &fp)) {
+		      printf("ok seq=%u s0=%u\r\n", fp.seq, fp.samples[0]);
+		  } else {
+		      printf("bad frame\r\n");
+		  }
 	  }
 	  led_task();
 
